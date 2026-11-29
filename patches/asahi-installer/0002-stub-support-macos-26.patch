@@ -1,0 +1,166 @@
+diff --git a/src/aea-key.swift b/src/aea-key.swift
+new file mode 100644
+index 0000000..24a1d11
+--- /dev/null
++++ b/src/aea-key.swift
+@@ -0,0 +1,18 @@
++// Prints the AEA symmetric key (base64) for an Apple IPSW file.
++// Usage: aea-key <private key PEM file> <enc-request base64> <wrapped-key base64>
++import CryptoKit
++import Foundation
++
++let args = CommandLine.arguments
++guard args.count == 4,
++      let encapsulated = Data(base64Encoded: args[2]),
++      let wrapped = Data(base64Encoded: args[3]) else {
++    FileHandle.standardError.write("usage: aea-key <pem file> <enc-request b64> <wrapped-key b64>\n".data(using: .utf8)!)
++    exit(2)
++}
++let pem = try String(contentsOfFile: args[1], encoding: .utf8)
++let privateKey = try P256.KeyAgreement.PrivateKey(pemRepresentation: pem)
++var recipient = try HPKE.Recipient(privateKey: privateKey, ciphersuite: .P256_SHA256_AES_GCM_256,
++                                   info: Data(), encapsulatedKey: encapsulated)
++let key = try recipient.open(wrapped)
++print(key.base64EncodedString())
+diff --git a/src/stub.py b/src/stub.py
+index 93cacff..9a593eb 100644
+--- a/src/stub.py
++++ b/src/stub.py
+@@ -168,6 +168,10 @@ class StubInstaller(PackageInstaller):
+     def open(self, path):
+         return self.pkg.open(self.path(path))
+ 
++    def restore_bundle_path(self):
++        # macOS 26 has no RestoreBundlePath key. Its Preboot volume uses the "restore" folder.
++        return os.path.join(self.pb_vgid, self.bootcaches["bless2"].get("RestoreBundlePath", "restore"))
++
+     def copy_admin_users(self, cur_os):
+         logging.info("Copying admin users")
+ 
+@@ -301,7 +305,7 @@ class StubInstaller(PackageInstaller):
+ 
+         bless2 = self.bootcaches["bless2"]
+ 
+-        restore_bundle = os.path.join(self.pb_vgid, bless2["RestoreBundlePath"])
++        restore_bundle = self.restore_bundle_path()
+         os.makedirs(restore_bundle, exist_ok=True)
+         restore_manifest = os.path.join(restore_bundle, "BuildManifest.plist")
+         with open(restore_manifest, "wb") as fd:
+@@ -342,10 +346,11 @@ class StubInstaller(PackageInstaller):
+ 
+         # This is a workaround for some screwiness in the macOS <12.0 bootability
+         # code, which ends up putting the apticket in the wrong volume...
+-        sys_restore_bundle = os.path.join(self.osi.system, bless2["RestoreBundlePath"])
+-        if os.path.lexists(sys_restore_bundle):
+-            os.unlink(sys_restore_bundle)
+-        os.symlink(restore_bundle, sys_restore_bundle)
++        if "RestoreBundlePath" in bless2:
++            sys_restore_bundle = os.path.join(self.osi.system, bless2["RestoreBundlePath"])
++            if os.path.lexists(sys_restore_bundle):
++                os.unlink(sys_restore_bundle)
++            os.symlink(restore_bundle, sys_restore_bundle)
+ 
+         p_progress("Setting up Recovery volume...")
+         logging.info("Setting up Recovery volume")
+@@ -361,8 +366,12 @@ class StubInstaller(PackageInstaller):
+             self.copy_recompress("AssetData/payloadv2/basesystem_patches/arm64eBaseSystem.dmg",
+                                  os.path.join(basesystem_path, "arm64eBaseSystem.dmg"))
+         else:
+-            self.copy_compress(identity["Manifest"]["BaseSystem"]["Info"]["Path"],
+-                               os.path.join(basesystem_path, "arm64eBaseSystem.dmg"))
++            basesystem = identity["Manifest"]["BaseSystem"]["Info"]["Path"]
++            basesystem_dmg = os.path.join(basesystem_path, "arm64eBaseSystem.dmg")
++            if basesystem.endswith(".aea"):
++                self.copy_aea_compress(basesystem, basesystem_dmg)
++            else:
++                self.copy_compress(basesystem, basesystem_dmg)
+         self.flush_progress()
+ 
+         p_progress("Wrapping up...")
+@@ -408,8 +417,7 @@ class StubInstaller(PackageInstaller):
+             shutil.rmtree("fud_firmware")
+ 
+         os.makedirs("fud_firmware", exist_ok=True)
+-        bless2 = self.bootcaches["bless2"]
+-        restore_bundle = os.path.join(self.pb_vgid, bless2["RestoreBundlePath"])
++        restore_bundle = self.restore_bundle_path()
+         copied = set()
+         kernel_path = None
+         for identity in [self.identity]:
+diff --git a/src/util.py b/src/util.py
+index 95db251..0419962 100644
+--- a/src/util.py
++++ b/src/util.py
+@@ -1,5 +1,6 @@
+ # SPDX-License-Identifier: MIT
+-import re, logging, sys, os, stat, shutil, struct, subprocess, zlib, time, hashlib, lzma
++import re, logging, sys, os, stat, shutil, struct, subprocess, zlib, time, hashlib, lzma, json
++import urllib.request
+ from ctypes import *
+ 
+ if sys.platform == 'darwin':
+@@ -174,6 +175,21 @@ class PBZX:
+         self.p += len(d)
+         return d
+ 
++def aea_auth_data(path):
++    with open(path, "rb") as fd:
++        magic, _profile, size = struct.unpack("<4sII", fd.read(12))
++        if magic != b"AEA1":
++            raise Exception(f"{path}: not an AEA1 file")
++        data = fd.read(size)
++    fields = {}
++    pos = 0
++    while pos < len(data):
++        (length,) = struct.unpack_from("<I", data, pos)
++        key, _, value = data[pos + 4:pos + length].partition(b"\0")
++        fields[key.decode("ascii")] = value
++        pos += length
++    return fields
++
+ class PackageInstaller:
+     def __init__(self):
+         self.verbose = "-v" in sys.argv
+@@ -238,6 +254,42 @@ class PackageInstaller:
+         istream = self.pkg.open(src)
+         self.stream_compress(istream, size, path, crc=info.CRC)
+ 
++    def copy_aea_compress(self, src, path):
++        # macOS 15 and later IPSWs encrypt the BaseSystem image with AEA. The fcs-key-url in the
++        # AEA header gives the public HPKE private key that unwraps the file key.
++        work = os.path.abspath("aea-work")
++        shutil.rmtree(work, ignore_errors=True)
++        os.makedirs(work)
++        encrypted = os.path.join(work, "image.aea")
++        decrypted = os.path.join(work, "image.dmg")
++        key_pem = os.path.join(work, "fcs-key.pem")
++
++        logging.info(f"  {src} -> {encrypted}")
++        with self.pkg.open(src) as sfd, open(encrypted, "wb") as dfd:
++            self.fdcopy(sfd, dfd, self.pkg.getinfo(src).file_size)
++        self.flush_progress()
++
++        fields = aea_auth_data(encrypted)
++        response = json.loads(fields["com.apple.wkms.fcs-response"])
++        key_url = fields["com.apple.wkms.fcs-key-url"].decode("ascii")
++        logging.info(f"  AEA key URL: {key_url}")
++        with urllib.request.urlopen(key_url) as rfd, open(key_pem, "wb") as kfd:
++            kfd.write(rfd.read())
++        key = subprocess.run([os.path.abspath("aea-key"), key_pem, response["enc-request"],
++                              response["wrapped-key"]],
++                             check=True, capture_output=True, text=True).stdout.strip()
++        subprocess.run(["aea", "decrypt", "-i", encrypted, "-o", decrypted,
++                        "-key-value", f"base64:{key}"], check=True)
++        os.remove(encrypted)
++
++        sha = hashlib.sha1()
++        with open(decrypted, "rb") as fd:
++            while data := fd.read(CHUNK_SIZE):
++                sha.update(data)
++        with open(decrypted, "rb") as istream:
++            self.stream_compress(istream, os.path.getsize(decrypted), path, sha1=sha.digest())
++        shutil.rmtree(work)
++
+     def stream_compress(self, istream, size, path, crc=None, sha1=None):
+         with open(path, 'wb'):
+             pass

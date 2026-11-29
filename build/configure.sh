@@ -1,0 +1,106 @@
+#!/bin/bash
+# Runs inside the new system during the build (build/image.sh).
+set -o errexit -o nounset -o pipefail
+export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8
+. /tmp/ids.env
+
+echo "deb [trusted=yes] file:/srv/aurora aurora main" >/etc/apt/sources.list.d/aurora.list
+cp /tmp/aurora.pref /etc/apt/preferences.d/aurora
+apt-get update -qq
+# shellcheck disable=SC2086
+apt-get install -y -qq linux-image-aurora aura uboot-aurora asahi-scripts aurora-boot aurora-firmware \
+  aurora-wifi-firmware aurora-kbd-light $MESA
+# Ubuntu's own Mesa has no driver for this GPU, so a newer Ubuntu Mesa must not replace Aurora's.
+# shellcheck disable=SC2086
+apt-mark hold $MESA >/dev/null
+kernel="$(find /boot -name 'vmlinuz-*' | sed 's#.*/vmlinuz-##' | sort -V | tail -1)"
+
+# The light sensor calibration of this Mac (its VD6286 reports nothing without it); the automatic keyboard backlight
+# reads the sensor.
+install -D -m 0644 /tmp/aop-als-cal.bin /lib/firmware/apple/aop-als-cal.bin
+systemctl enable aurora-kbd-light.service
+
+# Stage 2 (Aura's ESP Stage 2, the J616s device tree and U-Boot in one file), as Aurora's update-m1n1 makes it on the
+# Mac. The board is given here because a build machine has no Apple device tree.
+printf 'apple,j616s\0apple,t6040\0apple,arm-platform\0' >/tmp/compatible
+mkdir -p /boot/efi/m1n1
+AURORA_DEVICE_TREE_COMPATIBLE=/tmp/compatible update-m1n1 /boot/efi/m1n1/boot.bin
+ls -l /boot/efi/m1n1/
+
+# GRUB as a standalone EFI program that finds the root file system by UUID. update-grub writes the real menu at the
+# first boot, because the build machine cannot see the Mac's disk. "normal" (not "configfile") reads GRUB's command
+# lists from the new prefix, so the commands in Ubuntu's menu (load_env, save_env, fwsetup) load.
+mkdir -p /boot/efi/EFI/BOOT /boot/grub
+cp -r /usr/lib/grub/arm64-efi /boot/grub/
+cat >/tmp/grub-early.cfg <<EOF
+search --no-floppy --fs-uuid --set=root $ROOT_UUID
+set prefix=(\$root)/boot/grub
+normal
+EOF
+grub-mkimage -O arm64-efi -o /boot/efi/EFI/BOOT/BOOTAA64.EFI -p /boot/grub -c /tmp/grub-early.cfg \
+  part_gpt ext2 fat search search_fs_uuid normal linux configfile echo test gzio zstd efi_gop all_video font gfxterm \
+  loadenv efifwsetup
+# The first boot shows the whole kernel log on the screen; the menu from update-grub is quiet.
+cat >/boot/grub/grub.cfg <<EOF
+set timeout=3
+menuentry "Ubuntu 26.04 (Aurora kernel $kernel, first boot)" {
+  search --no-floppy --fs-uuid --set=root $ROOT_UUID
+  linux /boot/vmlinuz-$kernel root=UUID=$ROOT_UUID rw loglevel=7 plymouth.ignore-serial-consoles user4k=on
+  initrd /boot/initrd.img-$kernel
+}
+EOF
+mkdir -p /etc/default/grub.d
+cat >/etc/default/grub.d/50-ubuntu-m4pro.cfg <<'EOF'
+GRUB_CMDLINE_LINUX_DEFAULT="quiet splash"
+GRUB_DISABLE_OS_PROBER=true
+EOF
+
+cat >/etc/fstab <<EOF
+UUID=$ROOT_UUID / ext4 defaults,x-systemd.growfs 0 1
+UUID=$ESP_UUID /boot/efi vfat umask=0077,nofail 0 2
+EOF
+echo ubuntu-m4pro >/etc/hostname
+printf '127.0.0.1 localhost\n127.0.1.1 ubuntu-m4pro\n::1 localhost ip6-localhost ip6-loopback\n' >/etc/hosts
+sed -i 's/^# *\(en_US.UTF-8\)/\1/' /etc/locale.gen && locale-gen >/dev/null && update-locale LANG=en_US.UTF-8
+install -D -m 0644 /tmp/journald-ubuntu-m4pro.conf /etc/systemd/journald.conf.d/ubuntu-m4pro.conf
+ln -sf /opt/ubuntu-m4pro/collect-logs.sh /usr/local/sbin/collect-logs
+chmod 0755 /opt/ubuntu-m4pro/*.sh
+
+# As Ubuntu's desktop installer leaves it: NetworkManager manages every device, and cloud-init is off.
+install -m 0600 /dev/stdin /etc/netplan/01-network-manager-all.yaml <<'EOF'
+network:
+  version: 2
+  renderer: NetworkManager
+EOF
+touch /etc/cloud/cloud-init.disabled
+
+# First boot: an 8 GB swap file once the file system has grown, and the real GRUB menu.
+cat >/usr/local/sbin/ubuntu-m4pro-firstboot <<'EOF'
+#!/bin/bash
+set -o errexit -o nounset -o pipefail
+if [ ! -e /swapfile ]; then
+  fallocate -l 8G /swapfile && chmod 600 /swapfile && mkswap /swapfile >/dev/null
+  echo '/swapfile none swap sw 0 0' >>/etc/fstab
+  swapon /swapfile
+fi
+update-grub
+EOF
+chmod 0755 /usr/local/sbin/ubuntu-m4pro-firstboot
+cat >/etc/systemd/system/ubuntu-m4pro-firstboot.service <<'EOF'
+[Unit]
+Description=ubuntu-m4pro first-boot setup (swap file, GRUB menu)
+After=local-fs.target systemd-growfs-root.service
+ConditionPathExists=!/var/lib/ubuntu-m4pro/firstboot-done
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/ubuntu-m4pro-firstboot
+ExecStartPost=/bin/sh -c 'mkdir -p /var/lib/ubuntu-m4pro && touch /var/lib/ubuntu-m4pro/firstboot-done'
+
+[Install]
+WantedBy=multi-user.target
+EOF
+systemctl enable ubuntu-m4pro-firstboot.service NetworkManager.service gdm3.service 2>/dev/null || true
+
+rm -f /etc/apt/sources.list.d/aurora.list
+apt-get clean

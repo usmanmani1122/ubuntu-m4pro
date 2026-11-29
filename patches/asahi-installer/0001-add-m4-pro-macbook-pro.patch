@@ -1,0 +1,49 @@
+diff --git a/src/bugs.py b/src/bugs.py
+index 33f89b3..a2aece7 100644
+--- a/src/bugs.py
++++ b/src/bugs.py
+@@ -22,6 +22,8 @@ PROMOTION_DEVICES = {
+     "j514sap",
+     "j516cap",
+     "j516sap",
++    "j614sap",
++    "j616sap",
+ }
+ 
+ def get_boottime():
+diff --git a/src/main.py b/src/main.py
+index 88dd2ab..1b503ca 100644
+--- a/src/main.py
++++ b/src/main.py
+@@ -49,6 +49,7 @@ CHIP_MIN_VER = {
+     0x6030: "14.8.3",   # T6030, M3 Pro
+     0x6031: "14.8.3",   # T6031, M3 Max (16-core)
+     0x6034: "14.8.3",   # T6034, M3 Max (14-core)
++    0x6040: "26.6.2",   # T6040, M4 Pro
+ }
+ 
+ DEVICES = {
+@@ -86,6 +87,8 @@ DEVICES = {
+     "j516sap":  Device("14.8.3", False), # MacBook Pro (16-inch, M3 Pro, 2023)
+     "j516cap":  Device("14.8.3", False), # MacBook Pro (16-inch, M3 Max, 2023)
+     "j516map":  Device("14.8.3", False), # MacBook Pro (16-inch, M3 Max, 2023)
++    "j614sap":  Device("26.6.2", True),  # MacBook Pro (14-inch, M4 Pro, 2024)
++    "j616sap":  Device("26.6.2", True),  # MacBook Pro (16-inch, M4 Pro, 2024)
+ }
+ 
+ # Asahi Linux does not support running in a virtual machine, this option
+@@ -123,6 +126,14 @@ IPSW_VERSIONS = [
+          False,
+          ["j433ap", "j434ap", "j504ap", "j613ap", "j615ap", "j514sap", "j514cap", "j514map", "j516sap", "j516cap", "j516map"],
+          "https://updates.cdn-apple.com/2025FallFCS/patches/089-71124/49AD260A-D47F-4B5E-A793-30446187196E/com_apple_MobileAsset_MacSoftwareUpdate/f6d1ac9149f6a06401ff87fae5b262c420bfc5f7.zip"),
++    # M4 Pro: the newest full restore whose OS loader m1n1 knows (mBoot-18000.161.10). Expert mode only, for development.
++    IPSW("26.6.2",
++         "26.0",
++         "mBoot-18000.161.10",
++         "25.7.83.0.0,0",
++         True,
++         ["j614sap", "j616sap"],
++         "https://updates.cdn-apple.com/2026SummerFCS/fullrestores/140-75212/A2A24B94-1FC1-45A3-93F7-C51B02AF1F4D/UniversalMac_26.6.2_25G83_Restore.ipsw"),
+ ]
+ 
+ class InstallerMain:
