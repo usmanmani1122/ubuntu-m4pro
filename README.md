@@ -11,10 +11,11 @@ Tested on one MacBook Pro 16-inch, M4 Pro (`Mac16,7`, board J616s), with macOS 2
 
 | Works | Partly | Not tested |
 |---|---|---|
-| Keyboard, trackpad, display, Wi-Fi | Bluetooth: the adapter starts; pairing a device is not tested | Suspend (only the light sleep mode, s2idle, exists). Closing the lid suspends: save your work first |
-| GPU acceleration (OpenGL 4.6, Vulkan 1.4) | Screen brightness: the lowest level is about the third level on macOS | External displays, USB-C data |
+| Keyboard, trackpad, display, Wi-Fi | Bluetooth: the adapter starts; pairing a device is not tested | External displays over USB-C, USB-C data |
+| GPU acceleration (OpenGL 4.6, Vulkan 1.4) | Screen brightness: the lowest level is about the third level on macOS | Sound over HDMI |
 | Speakers (with Aurora's speaker protection) | GNOME's automatic brightness keeps the screen bright in a dark room: turn it off in Settings → Power | Camera, microphones, headphone jack |
-| Keyboard backlight, also automatic with the light sensor | | |
+| Keyboard backlight, also automatic with the light sensor | Suspend: closing the lid suspends (s2idle, the only sleep mode), and the Mac wakes when you open it (one test). Battery use while asleep is not measured | |
+| External display over HDMI | | |
 | Touch ID (optional, see [Touch ID](#touch-id)) | | |
 | Battery level, charging, CPU frequency scaling, Docker, VS Code, Chrome | | |
 | Top bar clock: the notch hides the middle of GNOME's top bar, so a small GNOME extension in the image moves the clock to the right | | |
