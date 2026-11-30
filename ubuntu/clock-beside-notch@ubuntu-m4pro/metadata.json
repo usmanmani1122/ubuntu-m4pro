@@ -1,0 +1,6 @@
+{
+  "uuid": "clock-beside-notch@ubuntu-m4pro",
+  "name": "Clock beside the notch",
+  "description": "Moves the top bar clock from the center, which the MacBook notch hides, to the right side.",
+  "shell-version": ["50"]
+}

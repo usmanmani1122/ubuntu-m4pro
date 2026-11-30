@@ -66,6 +66,12 @@ install -D -m 0644 /tmp/journald-ubuntu-m4pro.conf /etc/systemd/journald.conf.d/
 ln -sf /opt/ubuntu-m4pro/collect-logs.sh /usr/local/sbin/collect-logs
 chmod 0755 /opt/ubuntu-m4pro/*.sh
 
+# The notch hides the middle of GNOME's top bar, where the clock is. This GNOME extension moves the clock to the right.
+clock=clock-beside-notch@ubuntu-m4pro
+install -D -m 0644 -t "/usr/share/gnome-shell/extensions/$clock" "/tmp/$clock/metadata.json" "/tmp/$clock/extension.js"
+printf "[org.gnome.shell]\nenabled-extensions=['%s']\n" "$clock" >/usr/share/glib-2.0/schemas/90_ubuntu-m4pro.gschema.override
+glib-compile-schemas /usr/share/glib-2.0/schemas
+
 # As Ubuntu's desktop installer leaves it: NetworkManager manages every device, and cloud-init is off.
 install -m 0600 /dev/stdin /etc/netplan/01-network-manager-all.yaml <<'EOF'
 network:

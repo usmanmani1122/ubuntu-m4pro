@@ -17,6 +17,7 @@ Tested on one MacBook Pro 16-inch, M4 Pro (`Mac16,7`, board J616s), with macOS 2
 | Keyboard backlight, also automatic with the light sensor | | |
 | Touch ID (optional, see [Touch ID](#touch-id)) | | |
 | Battery level, charging, CPU frequency scaling, Docker, VS Code, Chrome | | |
+| Top bar clock: the notch hides the middle of GNOME's top bar, so a small GNOME extension in the image moves the clock to the right | | |
 
 ### Other Macs
 
