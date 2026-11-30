@@ -67,7 +67,7 @@ ln -sf /opt/ubuntu-m4pro/collect-logs.sh /usr/local/sbin/collect-logs
 chmod 0755 /opt/ubuntu-m4pro/*.sh
 
 # The notch hides the middle of GNOME's top bar, where the clock is. This GNOME extension moves the clock to the right.
-clock=clock-beside-notch@ubuntu-m4pro
+clock="clock-beside-notch@ubuntu-m4pro"
 install -D -m 0644 -t "/usr/share/gnome-shell/extensions/$clock" "/tmp/$clock/metadata.json" "/tmp/$clock/extension.js"
 printf "[org.gnome.shell]\nenabled-extensions=['%s']\n" "$clock" >/usr/share/glib-2.0/schemas/90_ubuntu-m4pro.gschema.override
 glib-compile-schemas /usr/share/glib-2.0/schemas
