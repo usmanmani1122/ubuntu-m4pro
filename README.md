@@ -18,6 +18,7 @@ Tested on one MacBook Pro 16-inch, M4 Pro (`Mac16,7`, board J616s), with macOS 2
 | External display over HDMI | | |
 | Touch ID (optional, see [Touch ID](#touch-id)) | | |
 | Battery level, charging, CPU frequency scaling, Docker, VS Code, Chrome | | |
+| Trackpad with a resting palm: Ubuntu's libinput stops the pointer when six or more contacts move at once, so the image has a patched libinput (see [Trackpad: the pointer stops](#trackpad-the-pointer-stops)) | | |
 | Top bar clock: the notch hides the middle of GNOME's top bar, so a small GNOME extension in the image moves the clock to the right | | |
 
 ### Other Macs
@@ -105,7 +106,7 @@ It reads the Wi-Fi and Bluetooth firmware and the light sensor calibration from 
 bash build/build.sh image
 ```
 
-It takes about 15 to 30 minutes. It downloads Ubuntu's packages and Aurora's packages, and builds a root image (12 GB; it grows to the full partition at the first boot) and an EFI partition image. The image has Aurora's kernel, Mesa (GPU) and keyboard backlight service, and your firmware. Output: `~/ubuntu-m4pro-work/build/out`.
+It takes about 20 to 35 minutes. It downloads Ubuntu's packages and Aurora's packages, rebuilds Ubuntu's libinput with a fix for the trackpad, and builds a root image (12 GB; it grows to the full partition at the first boot) and an EFI partition image. The image has Aurora's kernel, Mesa (GPU) and keyboard backlight service, and your firmware. Output: `~/ubuntu-m4pro-work/build/out`.
 
 ### 6. Make the partitions
 
@@ -175,9 +176,28 @@ Touch ID works on this Mac, but it is optional, because Linux uses the Secure En
 
 To undo: `sudo pam-auth-update --disable fprintd`, then `bash /opt/ubuntu-m4pro/install-touchid.sh --rollback`.
 
+### Trackpad: the pointer stops
+
+libinput reads at most 64 events in one frame. This trackpad sends more when six or more contacts move at once, for example when a palm rests on it. libinput then drops the touch-up events, the pointer stops, and clicks still work. The image has Ubuntu's libinput, rebuilt with a 256-event frame (`patches/libinput`; the libinput maintainer agreed to this change in [issue 1365](https://gitlab.freedesktop.org/libinput/libinput/-/issues/1365)).
+
+If you installed Ubuntu from an older image, or an Ubuntu update replaced the patched libinput:
+
+1. Build the packages, on the Mac in macOS or on any arm64 machine with Docker. Output: `~/ubuntu-m4pro-work/build/libinput`.
+   ```bash
+   bash build/build.sh libinput
+   ```
+2. Copy that folder to Ubuntu (a USB drive works), and install it there. The script installs only the libinput packages that are installed now:
+   ```bash
+   bash /opt/ubuntu-m4pro/install-libinput.sh <the copied libinput folder>
+   ```
+   On an older image, `install-libinput.sh` is in `ubuntu/` in this repository.
+3. Log out and log in again.
+
+To check it: `journalctl --user -b | grep -c "frame overflow"` shows 0. To undo: `bash /opt/ubuntu-m4pro/install-libinput.sh --rollback`, then log out and log in again.
+
 ### Updates
 
-Ubuntu's own packages update as usual. Aurora's packages (the kernel, the boot chain, Mesa, the Touch ID stack) do not update, because the image has no online source for them; Mesa is held so that Ubuntu's Mesa, which has no driver for this GPU, does not replace it. To move to newer Aurora packages, build a new image when this repository updates `versions.env`.
+Ubuntu's own packages update as usual. A newer Ubuntu libinput replaces the patched one; if the pointer stops again, build and install it again (see [Trackpad: the pointer stops](#trackpad-the-pointer-stops)) after this repository updates `LIBINPUT_VERSION` in `versions.env`. Aurora's packages (the kernel, the boot chain, Mesa, the Touch ID stack) do not update, because the image has no online source for them; Mesa is held so that Ubuntu's Mesa, which has no driver for this GPU, does not replace it. To move to newer Aurora packages, build a new image when this repository updates `versions.env`.
 
 ### Logs for a problem report
 
@@ -197,4 +217,4 @@ This project only puts other people's work together for Ubuntu. See [CREDITS.md]
 
 ## License
 
-The scripts and documents in this repository are under the [MIT license](LICENSE). The patches in `patches/asahi-installer` change the Asahi Linux installer and are under its MIT license. The software that the scripts download keeps its own license (see [CREDITS.md](CREDITS.md)). Apple's firmware is not in this repository: the scripts read it from your own Mac and Apple's servers.
+The scripts and documents in this repository are under the [MIT license](LICENSE). The patches in `patches/asahi-installer` change the Asahi Linux installer and are under its MIT license. The patch in `patches/libinput` changes libinput and is under its MIT license. The software that the scripts download keeps its own license (see [CREDITS.md](CREDITS.md)). Apple's firmware is not in this repository: the scripts read it from your own Mac and Apple's servers.

@@ -66,6 +66,10 @@ install -D -m 0644 /tmp/journald-ubuntu-m4pro.conf /etc/systemd/journald.conf.d/
 ln -sf /opt/ubuntu-m4pro/collect-logs.sh /usr/local/sbin/collect-logs
 chmod 0755 /opt/ubuntu-m4pro/*.sh
 
+# libinput drops a frame's events after the 64th, and this trackpad sends more when a palm rests on it. A lost touch-up
+# stops the pointer, so the image has libinput with a bigger frame (build/libinput.sh).
+bash /opt/ubuntu-m4pro/install-libinput.sh /tmp/libinput
+
 # The notch hides the middle of GNOME's top bar, where the clock is. This GNOME extension moves the clock to the right.
 clock="clock-beside-notch@ubuntu-m4pro"
 install -D -m 0644 -t "/usr/share/gnome-shell/extensions/$clock" "/tmp/$clock/metadata.json" "/tmp/$clock/extension.js"

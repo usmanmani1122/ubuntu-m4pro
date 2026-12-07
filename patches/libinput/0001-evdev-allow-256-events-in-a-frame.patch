@@ -1,0 +1,31 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: usmanmani1122 <57341641+usmanmani1122@users.noreply.github.com>
+Date: Mon, 7 Dec 2026 22:53:50 +0000
+Subject: [PATCH] evdev: allow 256 events in a frame
+
+An Apple silicon trackpad reports up to 16 contacts with up to 10 events
+each. When six or more contacts change in one frame (a resting palm is
+enough), the frame has more than 64 events and libinput drops the rest.
+A lost touch-up leaves the touchpad in a held state, so the pointer
+stops moving until the device is reset.
+
+evdev_sync_device() in the same file already allows 256 events.
+
+See https://gitlab.freedesktop.org/libinput/libinput/-/issues/1365
+---
+ src/evdev.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/evdev.c b/src/evdev.c
+index c08d0291..53fa6638 100644
+--- a/src/evdev.c
++++ b/src/evdev.c
+@@ -1045,7 +1045,7 @@ evdev_device_dispatch(void *data)
+ 	struct input_event ev;
+ 	int rc;
+ 	bool once = false;
+-	_unref_(evdev_frame) *frame = evdev_frame_new(64);
++	_unref_(evdev_frame) *frame = evdev_frame_new(256);
+ 
+ 	/* If the compositor is repainting, this function is called only once
+ 	 * per frame and we have to process all the events available on the

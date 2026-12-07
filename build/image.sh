@@ -71,7 +71,8 @@ for p in aurora-sep aurora-touchid-rearm aurora-xart fprintd libfprint-2-2 libpa
   cp "$work/repo/$(filename_of "$p")" "$work/opt/touchid/"
 done
 (cd "$work/opt/touchid" && sha256sum ./*.deb >SHA256SUMS)
-cp /src/ubuntu/install-touchid.sh /src/ubuntu/enroll-touchid.sh /src/ubuntu/collect-logs.sh "$work/opt/"
+cp /src/ubuntu/install-touchid.sh /src/ubuntu/enroll-touchid.sh /src/ubuntu/collect-logs.sh /src/ubuntu/install-libinput.sh \
+  "$work/opt/"
 mkdir -p "$work/opt/touchid-rollback"
 
 # Aurora's packages win only for the hardware stack and PipeWire (its speaker protection needs the speaker graph in
@@ -100,6 +101,8 @@ EOF
 cp /src/build/configure.sh /src/ubuntu/journald-ubuntu-m4pro.conf "$work/"
 cp -r /src/ubuntu/clock-beside-notch@ubuntu-m4pro "$work/"
 cp /vendorfw/aop-als-cal.bin "$work/"
+# The patched libinput from build/libinput.sh (build/build.sh image runs it first).
+cp -r /work/libinput "$work/libinput"
 
 echo "== Root file system"
 ubuntu_packages=(ubuntu-minimal ubuntu-standard ubuntu-desktop-minimal gnome-initial-setup network-manager
@@ -114,7 +117,7 @@ mmdebstrap --arch=arm64 --variant=apt --components="main restricted universe mul
   --customize-hook="mkdir -p \"\$1/srv/aurora\" \"\$1/boot/efi\" \"\$1/opt/ubuntu-m4pro\"" \
   --customize-hook="sync-in $work/repo /srv/aurora" \
   --customize-hook="sync-in $work/opt /opt/ubuntu-m4pro" \
-  --customize-hook="copy-in $work/configure.sh $work/ids.env $work/aurora.pref $work/journald-ubuntu-m4pro.conf $work/aop-als-cal.bin $work/clock-beside-notch@ubuntu-m4pro /tmp" \
+  --customize-hook="copy-in $work/configure.sh $work/ids.env $work/aurora.pref $work/journald-ubuntu-m4pro.conf $work/aop-als-cal.bin $work/clock-beside-notch@ubuntu-m4pro $work/libinput /tmp" \
   --customize-hook='chroot "$1" bash /tmp/configure.sh' \
   --customize-hook="mkdir -p \"\$1/boot/efi/vendorfw\" && cp /vendorfw/firmware.cpio /vendorfw/manifest.txt \"\$1/boot/efi/vendorfw/\"" \
   --customize-hook="mkdir -p $work/esp && cp -a \"\$1/boot/efi/.\" $work/esp/ && rm -rf \"\$1\"/boot/efi/*" \

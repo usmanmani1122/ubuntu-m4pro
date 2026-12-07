@@ -17,6 +17,7 @@ This repository has no hardware support of its own. It builds Ubuntu with the wo
 | [AsahiLinux/m1n1](https://github.com/AsahiLinux/m1n1) | The boot loader that the installer enrolls first (Ubuntu's `m1n1` package) | MIT and GPL-2.0 (see the repository) |
 | [AsahiLinux/artwork](https://github.com/AsahiLinux/artwork) | The installer's logo | See the repository |
 | [Ubuntu](https://ubuntu.com) | The operating system: every package except the hardware stack | Each package's own license |
+| [libinput](https://gitlab.freedesktop.org/libinput/libinput) | Ubuntu's libinput, rebuilt with the change in `patches/libinput` (a bigger event frame for the trackpad) | MIT |
 | [mmdebstrap](https://gitlab.mister-muffin.de/josch/mmdebstrap) | Builds the root file system | MIT |
 
 The Asahi Linux and Aurora projects do not support or endorse this Ubuntu port.
