@@ -15,55 +15,9 @@ trap 'rm -rf "$work"' EXIT
 mkdir -p "$out" "$cache"
 rm -f "$out"/*
 
-echo "== Aurora's repository ($DEBIAN_AURORA_RELEASE)"
-tarball="$cache/debian-aurora-$DEBIAN_AURORA_RELEASE.tar"
-[ -f "$tarball" ] || curl -fL --retry 3 -sS -o "$tarball" "$DEBIAN_AURORA_URL"
-echo "$DEBIAN_AURORA_SHA256  $tarball" | sha256sum -c --quiet
-mkdir -p "$work/aurora" "$work/repo"
-tar -xf "$tarball" -C "$work/aurora"
-cp -a "$work/aurora/." "$work/repo/"
-rm -f "$work/repo/dists/aurora/InRelease" "$work/repo/dists/aurora/Release.gpg"
-packages_file() { cat "$work/aurora"/dists/aurora/main/binary-{arm64,all}/Packages; }
-filename_of() { packages_file | awk -v name="Package: $1" '$0 == name, /^$/' | sed -n 's/^Filename: //p' | head -1; }
-
-# Aurora builds on Debian testing. Some of its packages ask for newer libraries than Ubuntu 26.04 has, but they call
-# only functions that Ubuntu's versions have. A patched copy of the repository relaxes these constraints only:
-# - aurora-audio: wireplumber 0.5.16 (Ubuntu has 0.5.13).
-# - alsa-utils, libspa-0.2-modules: libfftw3-single3 3.3.11 (Ubuntu's 3.3.10 exports every fftwf_ symbol they call).
-# - Mesa: libdrm2 2.4.134 (Ubuntu's 2.4.131 exports every drm function that Mesa calls).
-patch_deb() { # <package> <sed expression> <text that must be in the result>
-  local file
-  file="$(filename_of "$1")"
-  [ -n "$file" ] || { echo "no package $1 in the Aurora repository" >&2; exit 1; }
-  dpkg-deb -R "$work/aurora/$file" "$work/patch-$1"
-  sed -i "$2" "$work/patch-$1/DEBIAN/control"
-  grep -q "$3" "$work/patch-$1/DEBIAN/control" || { echo "the $1 patch did not apply" >&2; exit 1; }
-  dpkg-deb -b "$work/patch-$1" "$work/repo/$file" >/dev/null
-  echo "patched $1: $(grep '^Depends:' "$work/patch-$1/DEBIAN/control" | grep -o "$3" | head -1)"
-}
-patch_deb aurora-audio 's/^\(Depends:.*\)wireplumber ([^)]*)/\1wireplumber/' 'wireplumber'
-patch_deb alsa-utils 's/libfftw3-single3 (>= 3\.3\.11)/libfftw3-single3 (>= 3.3.10)/' 'libfftw3-single3 (>= 3.3.10)'
-patch_deb libspa-0.2-modules 's/libfftw3-single3 (>= 3\.3\.11)/libfftw3-single3 (>= 3.3.10)/' 'libfftw3-single3 (>= 3.3.10)'
+. /src/build/aurora-repo.sh
+aurora_repo "$DEBIAN_AURORA_RELEASE" "$DEBIAN_AURORA_URL" "$DEBIAN_AURORA_SHA256" "$cache" "$work"
 mesa=(libgl1-mesa-dri mesa-libgallium mesa-vulkan-drivers libegl-mesa0 libglx-mesa0 libgbm1)
-for p in "${mesa[@]}"; do
-  if packages_file | awk -v name="Package: $p" '$0 == name, /^$/' | grep -q 'libdrm2 (>= 2\.4\.134-3~)'; then
-    patch_deb "$p" 's/libdrm2 (>= 2\.4\.134-3~)/libdrm2 (>= 2.4.131)/' 'libdrm2 (>= 2.4.131)'
-  fi
-done
-(
-  cd "$work/repo"
-  for arch in arm64 all; do
-    dpkg-scanpackages -m pool /dev/null 2>/dev/null |
-      awk -v arch="$arch" 'BEGIN { RS = ""; ORS = "\n\n" } $0 ~ "\nArchitecture: " arch "\n"' \
-        >"dists/aurora/main/binary-$arch/Packages"
-    xz -kf "dists/aurora/main/binary-$arch/Packages"
-  done
-  apt-ftparchive -o APT::FTPArchive::Release::Origin="Aurora Silicon" \
-    -o APT::FTPArchive::Release::Label="Aurora, based on Debian testing" -o APT::FTPArchive::Release::Suite=aurora \
-    -o APT::FTPArchive::Release::Codename=aurora -o APT::FTPArchive::Release::Architectures="arm64 all" \
-    -o APT::FTPArchive::Release::Components=main release dists/aurora >"$work/Release"
-  mv "$work/Release" dists/aurora/Release
-)
 
 # The Touch ID stack is optional, so the image only carries its packages (ubuntu/install-touchid.sh installs them).
 mkdir -p "$work/opt/touchid"
@@ -72,7 +26,7 @@ for p in aurora-sep aurora-touchid-rearm aurora-xart fprintd libfprint-2-2 libpa
 done
 (cd "$work/opt/touchid" && sha256sum ./*.deb >SHA256SUMS)
 cp /src/ubuntu/install-touchid.sh /src/ubuntu/enroll-touchid.sh /src/ubuntu/collect-logs.sh /src/ubuntu/install-libinput.sh \
-  "$work/opt/"
+  /src/ubuntu/update-aurora.sh "$work/opt/"
 mkdir -p "$work/opt/touchid-rollback"
 
 # Aurora's packages win only for the hardware stack and PipeWire (its speaker protection needs the speaker graph in

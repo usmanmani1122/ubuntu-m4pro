@@ -197,7 +197,31 @@ To check it: `journalctl --user -b | grep -c "frame overflow"` shows 0. To undo:
 
 ### Updates
 
-Ubuntu's own packages update as usual. A newer Ubuntu libinput replaces the patched one; if the pointer stops again, build and install it again (see [Trackpad: the pointer stops](#trackpad-the-pointer-stops)) after this repository updates `LIBINPUT_VERSION` in `versions.env`. Aurora's packages (the kernel, the boot chain, Mesa, the Touch ID stack) do not update, because the image has no online source for them; Mesa is held so that Ubuntu's Mesa, which has no driver for this GPU, does not replace it. To move to newer Aurora packages, build a new image when this repository updates `versions.env`.
+Ubuntu's own packages update as usual. A newer Ubuntu libinput replaces the patched one; if the pointer stops again, build and install it again (see [Trackpad: the pointer stops](#trackpad-the-pointer-stops)) after this repository updates `LIBINPUT_VERSION` in `versions.env`. Aurora's packages (the kernel, the boot chain, Mesa, the audio and Touch ID packages) do not update by themselves, because the image has no online source for them; Mesa is held so that Ubuntu's Mesa, which has no driver for this GPU, does not replace it. To move to the Aurora release in `versions.env`, use the update bundle (see [Update Aurora's packages](#update-auroras-packages)).
+
+### Update Aurora's packages
+
+Each time this repository moves `DEBIAN_AURORA_RELEASE` in `versions.env`, a Mac with the previous image can update to it. The update from `testing-20261125.10` to `testing-20261208.68` fixes a speaker firmware crash: the speakers stay silent until a restart, and a video with sound stops in the browser. The update also moves the speakers to Aurora's speakerguardd v2 (see step 5).
+
+1. Build the bundle, on the Mac in macOS or on any arm64 machine with Docker. Output: `~/ubuntu-m4pro-work/build/aurora-update` (about 1 GB, with the previous release for the rollback):
+   ```bash
+   bash build/build.sh update
+   ```
+2. Copy that folder to Ubuntu (a USB drive works), and install it there:
+   ```bash
+   sudo bash <the copied folder>/update-aurora.sh <the copied folder>
+   ```
+   The script updates only the packages that came from the previous release. It removes only packages of that release that the new one replaces, and it stops before it changes anything if apt wants to remove another package.
+3. Restart. Only this boot starts the new kernel: the previous kernel stays the default. The new Stage 2 (device trees, U-Boot) is Aurora's one-boot trial, which `aurora-stage2-commit.service` accepts when the boot finishes.
+4. Check the speakers, the screen, the keyboard, the trackpad, Wi-Fi and Touch ID. Then make the new kernel the default:
+   ```bash
+   sudo bash <the copied folder>/update-aurora.sh --commit
+   ```
+5. The speakers: at the first boot with network, `aurora-speaker-upgrade.service` reads this Mac's speaker tuning from Apple's restore image (about 26 MB) and moves the speakers to speakerguardd v2 after a silent self-check. Until then, or if the check refuses, the kernel's own volume limit protects the speakers, so they can be quieter. To see the state: `sudo aurora-speaker-upgrade status`.
+
+If the new kernel does not start, turn the Mac off and on: the previous kernel starts. GRUB shows its menu for 5 seconds until `--commit`, so you can also choose a kernel there. If the Mac restarts by itself about 12 minutes after a boot, Aurora's guard did not accept the new Stage 2 and went back to the previous one.
+
+To undo: `sudo bash <the copied folder>/update-aurora.sh --rollback <the copied folder>`. When the new kernel runs, the script first makes the previous kernel the default and asks you to restart; run the same command again after the restart.
 
 ### Logs for a problem report
 
