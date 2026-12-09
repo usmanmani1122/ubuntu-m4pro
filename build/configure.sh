@@ -63,6 +63,7 @@ echo ubuntu-m4pro >/etc/hostname
 printf '127.0.0.1 localhost\n127.0.1.1 ubuntu-m4pro\n::1 localhost ip6-localhost ip6-loopback\n' >/etc/hosts
 sed -i 's/^# *\(en_US.UTF-8\)/\1/' /etc/locale.gen && locale-gen >/dev/null && update-locale LANG=en_US.UTF-8
 install -D -m 0644 /tmp/journald-ubuntu-m4pro.conf /etc/systemd/journald.conf.d/ubuntu-m4pro.conf
+install -D -m 0644 /tmp/pipewire-wait-for-sound.conf /etc/systemd/user/pipewire.service.d/ubuntu-m4pro-wait-for-sound.conf
 ln -sf /opt/ubuntu-m4pro/collect-logs.sh /usr/local/sbin/collect-logs
 chmod 0755 /opt/ubuntu-m4pro/*.sh
 

@@ -211,7 +211,7 @@ Each time this repository moves `DEBIAN_AURORA_RELEASE` in `versions.env`, a Mac
    ```bash
    sudo bash <the copied folder>/update-aurora.sh <the copied folder>
    ```
-   The script updates only the packages that came from the previous release. It removes only packages of that release that the new one replaces, and it stops before it changes anything if apt wants to remove another package.
+   The script updates only the packages that came from the previous release. It removes only packages of that release that the new one replaces, and it stops before it changes anything if apt wants to remove another package. It also makes PipeWire wait at login until the session can open the sound cards, as the image does: without it, the microphone and the speakers can be missing after you log out and in again.
 3. Restart. Only this boot starts the new kernel: the previous kernel stays the default. The new Stage 2 (device trees, U-Boot) is Aurora's one-boot trial, which `aurora-stage2-commit.service` accepts when the boot finishes.
 4. Check the speakers, the screen, the keyboard, the trackpad, Wi-Fi and Touch ID. Then make the new kernel the default:
    ```bash

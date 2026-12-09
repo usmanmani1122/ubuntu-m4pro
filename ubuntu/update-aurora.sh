@@ -15,6 +15,7 @@ state=/var/lib/ubuntu-m4pro/aurora-update
 grub_trial=/etc/default/grub.d/60-ubuntu-m4pro-aurora-trial.cfg
 apt_source=/etc/apt/sources.list.d/ubuntu-m4pro-aurora-update.list
 esp=/boot/efi
+pipewire_wait=/etc/systemd/user/pipewire.service.d/ubuntu-m4pro-wait-for-sound.conf
 
 stop() {
   echo "STOP: $*" >&2
@@ -167,6 +168,7 @@ install_update() { # <bundle>
   if [ -d "$bundle/libinput" ] && [[ "$(dpkg-query -W -f '${Version}' libinput10 2>/dev/null)" != *+m4pro* ]]; then
     bash "$bundle/install-libinput.sh" "$bundle/libinput"
   fi
+  install -D -m 0644 "$bundle/pipewire-wait-for-sound.conf" "$pipewire_wait"
 
   # The previous kernel stays the default; only the next boot starts the new one. A short menu, also after a boot
   # that failed, lets you choose a kernel with the keyboard.

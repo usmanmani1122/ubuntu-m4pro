@@ -19,7 +19,7 @@ aurora_repo "$DEBIAN_AURORA_PREVIOUS_RELEASE" "$DEBIAN_AURORA_PREVIOUS_URL" "$DE
   "$cache" "$work/old"
 mv "$work/old/repo" "$out/old"
 cp -r /work/libinput "$out/libinput"
-cp /src/ubuntu/update-aurora.sh /src/ubuntu/install-libinput.sh "$out/"
+cp /src/ubuntu/update-aurora.sh /src/ubuntu/install-libinput.sh /src/ubuntu/pipewire-wait-for-sound.conf "$out/"
 printf '%s\n' "$DEBIAN_AURORA_RELEASE" >"$out/RELEASE"
 printf '%s\n' "$DEBIAN_AURORA_PREVIOUS_RELEASE" >"$out/PREVIOUS_RELEASE"
 (cd "$out" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum >SHA256SUMS)
