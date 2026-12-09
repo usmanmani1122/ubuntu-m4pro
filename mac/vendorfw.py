@@ -5,9 +5,11 @@ Usage: python3 vendorfw.py <aurora-installer checkout> <IPSW URL> <trackpad SHA-
 - Wi-Fi and Bluetooth: from macOS (/usr/share/firmware).
 - Light sensor calibration (apple/aop-als-cal.bin): from this Mac's registry. It is unique to each Mac.
 - Trackpad (apple/tpmtfw-j616s.bin): from the macOS restore image, read over HTTPS (about 1 MB, not the whole file).
+- Camera sensor tuning (apple/isp_2224_01XX.dat): from the macOS camera program (appleh16camerad). Without it the
+  camera streams without its noise reduction and colour settings.
 
 Output: firmware.cpio and firmware.tar (the format that Aurora's boot scripts load from the EFI partition),
-manifest.txt, and aop-als-cal.bin. These are Apple's files: never share or publish them.
+manifest.txt, aop-als-cal.bin and isp_2224_01XX.dat. These are Apple's files: never share or publish them.
 """
 
 import hashlib
@@ -17,6 +19,7 @@ import sys
 import tempfile
 
 MACHINE = "j616s"
+CAMERA_TUNING = "apple/isp_2224_01XX.dat"
 
 
 def trackpad_files(ipsw_url, trackpad_sha256):
@@ -43,6 +46,7 @@ def main(ipsw_url, trackpad_sha256, out):
     from asahi_firmware.als import AlsFWCollection
     from asahi_firmware.bluetooth import BluetoothFWCollection
     from asahi_firmware.core import FWPackage
+    from asahi_firmware.isp import ISPFWCollection
     from asahi_firmware.wifi import WiFiFWCollection
 
     if os.path.exists(out):
@@ -57,16 +61,29 @@ def main(ipsw_url, trackpad_sha256, out):
     package.add_files(sorted(BluetoothFWCollection("/usr/share/firmware/bluetooth/").files()))
     package.add_files(als)
     package.add_files(trackpad_files(ipsw_url, trackpad_sha256))
+    camera = sorted(ISPFWCollection("/").files())
+    tuning = [fw for name, fw in camera if name == CAMERA_TUNING]
+    if not tuning:
+        sys.exit(f"vendorfw.py: no {CAMERA_TUNING} in the macOS camera program")
+    package.add_files(camera)
     package.close()
     with open(os.path.join(out, "aop-als-cal.bin"), "wb") as f:
         f.write(calibration[0].data)
+    with open(os.path.join(out, os.path.basename(CAMERA_TUNING)), "wb") as f:
+        f.write(tuning[0].data)
 
     manifest = open(os.path.join(out, "manifest.txt")).read().splitlines()
-    wanted = ["brcmfmac4388c2-pcie.apple,hostomel", "brcmbt4388", "apple/aop-als-cal.bin", f"apple/tpmtfw-{MACHINE}.bin"]
+    wanted = [
+        "brcmfmac4388c2-pcie.apple,hostomel",
+        "brcmbt4388",
+        "apple/aop-als-cal.bin",
+        f"apple/tpmtfw-{MACHINE}.bin",
+        CAMERA_TUNING,
+    ]
     for needle in wanted:
         if not any(needle in line for line in manifest):
             sys.exit(f"vendorfw.py: {needle} is missing from the firmware package")
-    print(f"{out}: {len(manifest)} files, with the Wi-Fi, Bluetooth, light sensor and trackpad files for this Mac")
+    print(f"{out}: {len(manifest)} files, with the Wi-Fi, Bluetooth, light sensor, trackpad and camera files for this Mac")
 
 
 if __name__ == "__main__":

@@ -98,7 +98,7 @@ If the installer stops with an error, see [troubleshooting](docs/troubleshooting
 bash mac/20-firmware.sh
 ```
 
-It reads the Wi-Fi and Bluetooth firmware and the light sensor calibration from macOS, and downloads the trackpad firmware from Apple's restore image (about 1 MB of it). Output: `~/ubuntu-m4pro-work/vendorfw`.
+It reads the Wi-Fi and Bluetooth firmware, the light sensor calibration and the camera sensor tuning from macOS, and downloads the trackpad firmware from Apple's restore image (about 1 MB of it). Output: `~/ubuntu-m4pro-work/vendorfw`. Without the camera sensor tuning, the camera picture is very grainy.
 
 ### 5. Build the Ubuntu image
 

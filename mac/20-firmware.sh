@@ -1,6 +1,7 @@
 #!/bin/bash
-# Step 4: collects the Apple firmware for Linux from this Mac (Wi-Fi, Bluetooth, the light sensor calibration) and the
-# trackpad firmware from Apple's restore image. It only reads from the Mac. Output: ~/ubuntu-m4pro-work/vendorfw.
+# Step 4: collects the Apple firmware for Linux from this Mac (Wi-Fi, Bluetooth, the light sensor calibration, the
+# camera sensor tuning) and the trackpad firmware from Apple's restore image. It only reads from the Mac.
+# Output: ~/ubuntu-m4pro-work/vendorfw.
 #   bash mac/20-firmware.sh
 . "$(dirname -- "${BASH_SOURCE[0]}")/lib.sh"
 need_python
