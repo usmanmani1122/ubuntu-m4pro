@@ -217,7 +217,7 @@ Each time this repository moves `DEBIAN_AURORA_RELEASE` in `versions.env`, a Mac
    ```bash
    sudo bash <the copied folder>/update-aurora.sh --commit
    ```
-5. The speakers: at the first boot with network, `aurora-speaker-upgrade.service` reads this Mac's speaker tuning from Apple's restore image (about 26 MB) and moves the speakers to speakerguardd v2 after a silent self-check. Until then, or if the check refuses, the kernel's own volume limit protects the speakers, so they can be quieter. To see the state: `sudo aurora-speaker-upgrade status`.
+5. The speakers: at the first boot with network, `aurora-speaker-upgrade.service` reads this Mac's speaker tuning from Apple's restore image (about 26 MB) and moves the speakers to speakerguardd v2 after a silent self-check. This takes about 10 minutes after the boot. Until it is done, the speakers are silent and the volume stays at 100 %. When `sudo aurora-speaker-upgrade status` shows `"switched": true`, the speakers and the volume work. If the check refuses, the kernel's own volume limit protects the speakers, so they can be quieter.
 
 If the new kernel does not start, turn the Mac off and on: the previous kernel starts. GRUB shows its menu for 5 seconds until `--commit`, so you can also choose a kernel there. If the Mac restarts by itself about 12 minutes after a boot, Aurora's guard did not accept the new Stage 2 and went back to the previous one.
 
