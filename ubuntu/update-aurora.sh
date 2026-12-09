@@ -28,6 +28,38 @@ check_bundle() { # <bundle>
   (cd "$1" && sha256sum --quiet -c SHA256SUMS) || stop "the bundle files do not match SHA256SUMS"
 }
 
+# The bundle's bootchain.py decides: it arms the trial after the update, and it accepts more Stage 1 version names
+# than the installed one.
+stage1_supports_trial() { # <bundle>
+  local deb lib status
+  deb="$(find "$1/new/pool" -name 'asahi-scripts_*.deb' | head -1)"
+  [ -n "$deb" ] || stop "the bundle has no asahi-scripts"
+  lib="$(mktemp -d)"
+  dpkg-deb --fsys-tarfile "$deb" | tar -x -C "$lib" ./usr/libexec/aurora/bootchain.py ||
+    stop "cannot read bootchain.py from $deb"
+  python3 -I - "$lib/usr/libexec/aurora" <<'EOF'
+import sys
+sys.path.insert(0, sys.argv[1])
+from bootchain import Update
+try:
+    sys.exit(0 if Update(env={}).supports_trial() else 1)
+except Exception as error:
+    print(f'bootchain.py: {error}', file=sys.stderr)
+    sys.exit(1)
+EOF
+  status=$?
+  rm -rf "$lib"
+  return $status
+}
+
+stage1_versions() {
+  local name value
+  for name in aura,stage1-version aurora,aura-stage1-version asahi,m1n1-stage1-version; do
+    value="$(tr '\0' ' ' 2>/dev/null </proc/device-tree/chosen/"$name")"
+    printf '%s=%s; ' "$name" "${value:-missing}"
+  done
+}
+
 repo_versions() { # <repository folder>: "package version" for each package
   awk '/^Package: / { p = $2 } /^Version: / { print p, $2 }' "$1"/dists/aurora/main/binary-*/Packages | sort -u
 }
@@ -70,16 +102,16 @@ install_update() { # <bundle>
   [ ! -e "$state" ] || stop "an update is already installed ($state); run --commit or --rollback"
   rm -rf "$state.tmp"
   [ ! -e "$esp/aura-try" ] || stop "a Stage 2 trial is already waiting ($esp/aura-try); restart the Mac first"
+  [ $(($(stat -f -c '%a * %S' /boot))) -gt 1073741824 ] || stop "less than 1 GB is free on the root file system"
+  check_bundle "$bundle"
   if [ -z "${UBUNTU_M4PRO_TEST_NO_TRIAL:-}" ]; then
-    # update-m1n1 needs Aura's Stage 1 for the one-boot trial.
-    tr -d '\0' </proc/device-tree/chosen/aura,stage1-version 2>/dev/null | grep -q . ||
-      stop "this Mac's Stage 1 is not Aura's, so a Stage 2 trial is not possible"
+    # update-m1n1 arms the one-boot trial only when Aurora's bootchain.py accepts this Mac's Stage 1.
+    stage1_supports_trial "$bundle" ||
+      stop "Aurora's bootchain.py does not accept this Mac's Stage 1 for a Stage 2 trial ($(stage1_versions))"
     for unit in aurora-stage2-commit.service aurora-stage2-guard.timer; do
       systemctl -q is-enabled "$unit" 2>/dev/null || systemctl enable "$unit"
     done
   fi
-  [ $(($(stat -f -c '%a * %S' /boot))) -gt 1073741824 ] || stop "less than 1 GB is free on the root file system"
-  check_bundle "$bundle"
 
   old_kernel="$(uname -r)"
   [ -n "${UBUNTU_M4PRO_TEST_KERNEL:-}" ] && old_kernel="$UBUNTU_M4PRO_TEST_KERNEL"
