@@ -13,11 +13,12 @@ Tested on one MacBook Pro 16-inch, M4 Pro (`Mac16,7`, board J616s), with macOS 2
 |---|---|---|
 | Keyboard, trackpad, display, Wi-Fi | Bluetooth: the adapter starts; pairing a device is not tested | External displays over USB-C, USB-C data |
 | GPU acceleration (OpenGL 4.6, Vulkan 1.4) | Screen brightness: the lowest level is about the third level on macOS | Sound over HDMI |
-| Speakers (with Aurora's speaker protection) | GNOME's automatic brightness keeps the screen bright in a dark room: turn it off in Settings → Power | Camera, microphones, headphone jack |
+| Speakers (with Aurora's speaker protection) | GNOME's automatic brightness keeps the screen bright in a dark room: turn it off in Settings → Power | Microphones, headphone jack |
 | Keyboard backlight, also automatic with the light sensor | Suspend: closing the lid suspends (s2idle, the only sleep mode), and the Mac wakes when you open it (one test). Battery use while asleep is not measured | |
 | External display over HDMI | | |
 | Touch ID (optional, see [Touch ID](#touch-id)) | | |
 | Battery level, charging, CPU frequency scaling, Docker, VS Code, Chrome | | |
+| Camera, with Aurora's noise filter (in Chrome, see [Camera](#camera)) | | |
 | Trackpad with a resting palm: Ubuntu's libinput stops the pointer when six or more contacts move at once, so the image has a patched libinput (see [Trackpad: the pointer stops](#trackpad-the-pointer-stops)) | | |
 | Top bar clock: the notch hides the middle of GNOME's top bar, so a small GNOME extension in the image moves the clock to the right | | |
 
@@ -195,6 +196,26 @@ If you installed Ubuntu from an older image, or an Ubuntu update replaced the pa
 
 To check it: `journalctl --user -b | grep -c "frame overflow"` shows 0. To undo: `bash /opt/ubuntu-m4pro/install-libinput.sh --rollback`, then log out and log in again.
 
+### Camera
+
+The camera needs the camera sensor tuning from macOS (`apple/isp_2224_01XX.dat`, from step 4). Without it, the camera works, but the picture is very grainy. The image also has Aurora's camera filter (`aurora-camera-denoise`), which takes the remaining grain out as macOS does. The filter adds the camera "MacBook Pro Camera". The camera without the filter has "(V4L2)" at the end of its name.
+
+Chrome opens the camera directly by default, so it does not use the filter:
+
+1. Open `chrome://flags/#enable-webrtc-pipewire-camera`, set it to Enabled, and restart Chrome.
+2. In the meeting settings, select the camera without "(V4L2)" in its name.
+
+If you installed Ubuntu from an older image, the camera sensor tuning is not installed:
+
+1. In macOS, run `bash mac/20-firmware.sh`.
+2. Copy `~/ubuntu-m4pro-work/vendorfw/isp_2224_01XX.dat` to Ubuntu (a USB drive works), and install it there:
+   ```bash
+   sudo install -D -m 0644 <the copied file> /lib/firmware/apple/isp_2224_01XX.dat
+   ```
+3. Close the camera in every app, and open it again.
+
+To check it: after you open the camera, `sudo dmesg | grep setfile` does not show `missing` for the last stream. The camera filter comes with [Update Aurora's packages](#update-auroras-packages). Its settings are in `/usr/share/aurora-camera-denoise/examples/denoise.conf`. To turn the filter off: `systemctl --user mask --now aurora-camera-denoise`.
+
 ### Updates
 
 Ubuntu's own packages update as usual. A newer Ubuntu libinput replaces the patched one; if the pointer stops again, build and install it again (see [Trackpad: the pointer stops](#trackpad-the-pointer-stops)) after this repository updates `LIBINPUT_VERSION` in `versions.env`. Aurora's packages (the kernel, the boot chain, Mesa, the audio and Touch ID packages) do not update by themselves, because the image has no online source for them; Mesa is held so that Ubuntu's Mesa, which has no driver for this GPU, does not replace it. To move to the Aurora release in `versions.env`, use the update bundle (see [Update Aurora's packages](#update-auroras-packages)).
@@ -211,7 +232,7 @@ Each time this repository moves `DEBIAN_AURORA_RELEASE` in `versions.env`, a Mac
    ```bash
    sudo bash <the copied folder>/update-aurora.sh <the copied folder>
    ```
-   The script updates only the packages that came from the previous release. It removes only packages of that release that the new one replaces, and it stops before it changes anything if apt wants to remove another package. It also makes PipeWire wait at login until the session can open the sound cards, as the image does: without it, the microphone and the speakers can be missing after you log out and in again.
+   The script updates only the packages that came from the previous release. It removes only packages of that release that the new one replaces, and it stops before it changes anything if apt wants to remove another package. It also makes PipeWire wait at login until the session can open the sound cards, as the image does: without it, the microphone and the speakers can be missing after you log out and in again. If Aurora's camera filter is not installed, the script installs it (see [Camera](#camera)).
 3. Restart. Only this boot starts the new kernel: the previous kernel stays the default. The new Stage 2 (device trees, U-Boot) is Aurora's one-boot trial, which `aurora-stage2-commit.service` accepts when the boot finishes.
 4. Check the speakers, the screen, the keyboard, the trackpad, Wi-Fi and Touch ID. Then make the new kernel the default:
    ```bash
@@ -219,7 +240,7 @@ Each time this repository moves `DEBIAN_AURORA_RELEASE` in `versions.env`, a Mac
    ```
 5. The speakers: at the first boot with network, `aurora-speaker-upgrade.service` reads this Mac's speaker tuning from Apple's restore image (about 26 MB) and moves the speakers to speakerguardd v2 after a silent self-check. This takes about 10 minutes after the boot. Until it is done, the speakers are silent and the volume stays at 100 %. When `sudo aurora-speaker-upgrade status` shows `"switched": true`, the speakers and the volume work. If the check refuses, the kernel's own volume limit protects the speakers, so they can be quieter.
 
-If the new kernel does not start, turn the Mac off and on: the previous kernel starts. GRUB shows its menu for 5 seconds until `--commit`, so you can also choose a kernel there. If the Mac restarts by itself about 12 minutes after a boot, Aurora's guard did not accept the new Stage 2 and went back to the previous one.
+If the new kernel does not start, turn the Mac off and on: the previous kernel starts. GRUB shows its menu for 5 seconds until `--commit`, but the built-in keyboard does not work there. To start the new kernel one more time, run `sudo grub-reboot "<the GRUB id of its entry>"` (the id is in `/boot/grub/grub.cfg`, for example `gnulinux-advanced-<root UUID>>gnulinux-<kernel>-advanced-<root UUID>`), then restart. If the Mac restarts by itself about 12 minutes after a boot, Aurora's guard did not accept the new Stage 2 and went back to the previous one.
 
 To undo: `sudo bash <the copied folder>/update-aurora.sh --rollback <the copied folder>`. When the new kernel runs, the script first makes the previous kernel the default and asks you to restart; run the same command again after the restart.
 

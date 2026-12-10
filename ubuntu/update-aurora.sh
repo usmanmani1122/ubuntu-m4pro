@@ -132,6 +132,11 @@ install_update() { # <bundle>
   join "$state.tmp/from-aurora.txt" "$state.tmp/new-release.txt" | awk '$2 != $3 { print $1 "=" $3 }' \
     >"$state.tmp/targets.txt"
   [ -s "$state.tmp/targets.txt" ] || stop "no installed package has a new version in the bundle"
+  # The image has Aurora's camera filter, so a Mac from an older image gets it with the update.
+  for p in aurora-camera-denoise aurora-camera-denoise-framing; do
+    awk -v p="$p" '$1 == p { found = 1 } END { exit !found }' "$state.tmp/installed-before.txt" ||
+      awk -v p="$p" '$1 == p { print $1 "=" $2 }' "$state.tmp/new-release.txt" >>"$state.tmp/targets.txt"
+  done
   apt-mark showhold >"$state.tmp/held.txt"
   printf '%s\n' "$old_kernel" >"$state.tmp/old-kernel"
   printf '%s\n' "$new_kernel" >"$state.tmp/new-kernel"

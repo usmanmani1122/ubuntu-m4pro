@@ -9,7 +9,7 @@ cp /tmp/aurora.pref /etc/apt/preferences.d/aurora
 apt-get update -qq
 # shellcheck disable=SC2086
 apt-get install -y -qq linux-image-aurora aura uboot-aurora asahi-scripts aurora-boot aurora-firmware \
-  aurora-wifi-firmware aurora-kbd-light $MESA
+  aurora-wifi-firmware aurora-kbd-light aurora-camera-denoise aurora-camera-denoise-framing $MESA
 # Ubuntu's own Mesa has no driver for this GPU, so a newer Ubuntu Mesa must not replace Aurora's.
 # shellcheck disable=SC2086
 apt-mark hold $MESA >/dev/null
