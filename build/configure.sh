@@ -85,6 +85,14 @@ network:
 EOF
 touch /etc/cloud/cloud-init.disabled
 
+# Only LTS releases are offered. An interim release would replace the 26.04 base that Aurora's packages are pinned to.
+if [ -f /etc/update-manager/release-upgrades ]; then
+  sed -i 's/^Prompt=.*/Prompt=lts/' /etc/update-manager/release-upgrades
+else
+  printf '[DEFAULT]\nPrompt=lts\n' | install -D -m 0644 /dev/stdin /etc/update-manager/release-upgrades
+fi
+grep -qx 'Prompt=lts' /etc/update-manager/release-upgrades
+
 # First boot: an 8 GB swap file once the file system has grown, and the real GRUB menu.
 cat >/usr/local/sbin/ubuntu-m4pro-firstboot <<'EOF'
 #!/bin/bash

@@ -218,7 +218,7 @@ To check it: after you open the camera, `sudo dmesg | grep setfile` does not sho
 
 ### Updates
 
-Ubuntu's own packages update as usual. A newer Ubuntu libinput replaces the patched one; if the pointer stops again, build and install it again (see [Trackpad: the pointer stops](#trackpad-the-pointer-stops)) after this repository updates `LIBINPUT_VERSION` in `versions.env`. Aurora's packages (the kernel, the boot chain, Mesa, the audio and Touch ID packages) do not update by themselves, because the image has no online source for them; Mesa is held so that Ubuntu's Mesa, which has no driver for this GPU, does not replace it. To move to the Aurora release in `versions.env`, use the update bundle (see [Update Aurora's packages](#update-auroras-packages)).
+Ubuntu's own packages update as usual. The image offers only LTS releases (`Prompt=lts` in `/etc/update-manager/release-upgrades`): do not upgrade to an interim release such as 26.10, because it replaces the 26.04 base that Aurora's packages need. A newer Ubuntu libinput replaces the patched one; if the pointer stops again, build and install it again (see [Trackpad: the pointer stops](#trackpad-the-pointer-stops)) after this repository updates `LIBINPUT_VERSION` in `versions.env`. Aurora's packages (the kernel, the boot chain, Mesa, the audio and Touch ID packages) do not update by themselves, because the image has no online source for them; Mesa is held so that Ubuntu's Mesa, which has no driver for this GPU, does not replace it. To move to the Aurora release in `versions.env`, use the update bundle (see [Update Aurora's packages](#update-auroras-packages)).
 
 ### Update Aurora's packages
 
