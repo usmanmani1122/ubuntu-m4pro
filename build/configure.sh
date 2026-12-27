@@ -70,6 +70,9 @@ chmod 0755 /opt/ubuntu-m4pro/*.sh
 # libinput drops a frame's events after the 64th, and this trackpad sends more when a palm rests on it. A lost touch-up
 # stops the pointer, so the image has libinput with a bigger frame (build/libinput.sh).
 bash /opt/ubuntu-m4pro/install-libinput.sh /tmp/libinput
+# Ubuntu's libinput-tools requires exactly Ubuntu's libinput10, so it cannot install next to the patched one. Tools
+# such as Toshy need it, so the image has the patched build of it too.
+apt-get install -y -qq /tmp/libinput/libinput-tools_*.deb >/dev/null
 
 # The notch hides the middle of GNOME's top bar, where the clock is. This GNOME extension moves the clock to the right.
 clock="clock-beside-notch@ubuntu-m4pro"
@@ -120,6 +123,32 @@ ExecStartPost=/bin/sh -c 'mkdir -p /var/lib/ubuntu-m4pro && touch /var/lib/ubunt
 WantedBy=multi-user.target
 EOF
 systemctl enable ubuntu-m4pro-firstboot.service NetworkManager.service gdm3.service 2>/dev/null || true
+
+# Aurora's aurora-boot ships 99-aurora-default.preset ("disable *") for its own images. Ubuntu's packages enable their
+# services through the presets, so with it every service installed later (Docker, for example) stays off. The link
+# hides it; Aurora's explicit rules in the other preset files stay. Units that the image set up keep their state.
+mkdir -p /etc/systemd/system-preset
+ln -sf /dev/null /etc/systemd/system-preset/99-aurora-default.preset
+
+# mmdebstrap writes only the release itself. As Ubuntu's installer leaves it: the release, its updates and backports,
+# and the security updates.
+mirror="$(awk '$1 == "deb" { print $2; exit }' /etc/apt/sources.list)"
+suite="$(awk '$1 == "deb" { print $3; exit }' /etc/apt/sources.list)"
+[ -n "$mirror" ] && [ -n "$suite" ] || { echo "configure.sh: no Ubuntu source in /etc/apt/sources.list" >&2; exit 1; }
+cat >/etc/apt/sources.list.d/ubuntu.sources <<EOF
+Types: deb
+URIs: $mirror
+Suites: $suite $suite-updates $suite-backports
+Components: main restricted universe multiverse
+Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+
+Types: deb
+URIs: $mirror
+Suites: $suite-security
+Components: main restricted universe multiverse
+Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+EOF
+echo "# Ubuntu sources are in /etc/apt/sources.list.d/ubuntu.sources" >/etc/apt/sources.list
 
 rm -f /etc/apt/sources.list.d/aurora.list
 apt-get clean

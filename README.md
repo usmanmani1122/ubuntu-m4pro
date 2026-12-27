@@ -234,7 +234,37 @@ To check it: after you open the camera, `sudo dmesg | grep setfile` does not sho
 
 ### Updates
 
-Ubuntu's own packages update as usual. The image offers only LTS releases (`Prompt=lts` in `/etc/update-manager/release-upgrades`): do not upgrade to an interim release such as 26.10, because it replaces the 26.04 base that Aurora's packages need. A newer Ubuntu libinput replaces the patched one; if the pointer stops again, build and install it again (see [Trackpad: the pointer stops](#trackpad-the-pointer-stops)) after this repository updates `LIBINPUT_VERSION` in `versions.env`. Aurora's packages (the kernel, the boot chain, Mesa, the audio and Touch ID packages) do not update by themselves, because the image has no online source for them; Mesa is held so that Ubuntu's Mesa, which has no driver for this GPU, does not replace it. To move to the Aurora release in `versions.env`, use the update bundle (see [Update Aurora's packages](#update-auroras-packages)).
+Ubuntu's own packages update as usual, from the release, its updates and the security updates (`/etc/apt/sources.list.d/ubuntu.sources`). A service of a package that you install starts at boot, as on Ubuntu. The image offers only LTS releases (`Prompt=lts` in `/etc/update-manager/release-upgrades`): do not upgrade to an interim release such as 26.10, because it replaces the 26.04 base that Aurora's packages need. A newer Ubuntu libinput replaces the patched one; if the pointer stops again, build and install it again (see [Trackpad: the pointer stops](#trackpad-the-pointer-stops)) after this repository updates `LIBINPUT_VERSION` in `versions.env`. Aurora's packages (the kernel, the boot chain, Mesa, the audio and Touch ID packages) do not update by themselves, because the image has no online source for them; Mesa is held so that Ubuntu's Mesa, which has no driver for this GPU, does not replace it. To move to the Aurora release in `versions.env`, use the update bundle (see [Update Aurora's packages](#update-auroras-packages)).
+
+### A Mac installed before 2026-12-27
+
+Images from before 2026-12-27 have three faults. Fix them once, in Ubuntu:
+
+1. The image has no source for Ubuntu's updates and security updates. Add them, then update:
+   ```bash
+   sudo tee /etc/apt/sources.list.d/ubuntu.sources >/dev/null <<'EOF'
+   Types: deb
+   URIs: http://ports.ubuntu.com/ubuntu-ports
+   Suites: resolute resolute-updates resolute-backports
+   Components: main restricted universe multiverse
+   Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+
+   Types: deb
+   URIs: http://ports.ubuntu.com/ubuntu-ports
+   Suites: resolute-security
+   Components: main restricted universe multiverse
+   Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+   EOF
+   echo "# Ubuntu sources are in /etc/apt/sources.list.d/ubuntu.sources" | sudo tee /etc/apt/sources.list >/dev/null
+   sudo apt update && sudo apt full-upgrade
+   ```
+   Before you answer `Y`, check that apt removes no package.
+2. A service of a package that you install stays off: Aurora's `99-aurora-default.preset` turns off every service that no other preset names. Hide it, then apply the presets again to the services that you installed since the installation (Docker in this example):
+   ```bash
+   sudo mkdir -p /etc/systemd/system-preset && sudo ln -s /dev/null /etc/systemd/system-preset/99-aurora-default.preset
+   sudo systemctl preset containerd.service docker.socket docker.service
+   ```
+3. Ubuntu's `libinput-tools`, which Toshy and other tools need, cannot install, because it requires exactly Ubuntu's libinput. Copy `~/ubuntu-m4pro-work/build/libinput/libinput-tools_*.deb` from step 5 to Ubuntu (a USB drive works), and install it there: `sudo apt install ./libinput-tools_*.deb`.
 
 ### Update Aurora's packages
 
