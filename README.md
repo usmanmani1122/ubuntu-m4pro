@@ -81,15 +81,23 @@ bash mac/10-installer.sh
 The script prepares the Asahi installer with the changes for the M4 Pro in `patches/asahi-installer`, then starts it after you type `yes`. Answer its questions:
 
 1. At "Enable expert mode?", answer `y`. The M4 Pro entry is for development only, so the installer shows it only in expert mode.
-2. Choose `r` to resize macOS, and give macOS's new size. Keep at least 60 GB free for Ubuntu. The resize takes some minutes.
+2. Choose `r` to resize macOS, then choose the macOS partition (`1`).
+   - The installer can warn about "a large amount of overhead space" and ask "Continue anyway?". Answer `y`. The warning only limits how small macOS can be.
+   - Give macOS's new size, for example `191GB`. Keep at least 60 GB free for Ubuntu.
+   - The resize takes some minutes, and the Mac can appear to freeze. The disk check can show `warning:` lines and say that a volume "needs to be repaired". Only the last lines are important: `The container ... appears to be OK` and `Storage system check exit code is 0`.
 3. Choose `f` to install into the free space, then **Tethered boot (m1n1, for development)**. The entry uses only 2.5 GB; the rest stays free for Ubuntu.
-4. As the name, enter `Ubuntu`. (If you use another name, set `UBUNTU_M4PRO_STUB_NAME` to it for step 8.) The installer downloads the macOS 26.6.2 boot files (about 3 GB).
+4. As the name, enter `Ubuntu`. (If you use another name, set `UBUNTU_M4PRO_STUB_NAME` to it for step 8.) At the macOS version for the boot firmware, press Enter (26.6.2). The installer downloads the macOS boot files (about 3 GB).
 5. The installer asks for your password, then tells you to shut down and to finish in Recovery. Do what it says:
-   1. Wait until the screen is black, then wait 10 seconds more.
-   2. Press and hold the power button until "Loading startup options" shows.
+   1. Wait until the screen is black, then wait 25 seconds more.
+   2. Press and hold the power button one time, until "Loading startup options" or a spinner shows.
    3. Choose **Ubuntu** and click **Continue**.
-   4. Recovery opens Terminal with the second step. Press Enter at each message. You enter your password twice: for the security change (`bputil`) and for the boot object (`kmutil`).
-6. The Mac restarts into the new entry. **It does not start**: the Apple logo shows several times, then a screen says that macOS must be reinstalled. This is expected, because m1n1 cannot run on the M4. Hold the power button until the Mac is off, then hold it again until "Loading startup options" shows, and choose **Macintosh HD**.
+   4. If Recovery asks you to "Select a volume to recover", choose **Macintosh HD** and sign in.
+   5. Recovery opens Terminal with "Asahi Linux installer (second step)". Press Enter at each message.
+   6. `bputil` asks for your password. Then it shows the new security policy of the Ubuntu entry only, for example `Security Mode: Permissive` and `Kernel CTRR Status: Disabled`. macOS keeps its own security level.
+   7. `kmutil` asks "Are you sure you want to do this? (enter y or n)". Type `y`, then your password.
+   8. Expected end: `installing boot object... done.` and `Installation complete! Press enter to reboot.` Press Enter.
+6. The Mac restarts into the new entry. **It does not start**: the Apple logo shows several times, then a screen says that macOS must be reinstalled. This is expected, because m1n1 cannot run on the M4. The installer warns that this screen means a mistake, but that is true only if you see it before the second step in Recovery. Hold the power button until the Mac is off, then hold it again until "Loading startup options" shows, and choose **Macintosh HD**.
+7. The installer made **Ubuntu** the startup disk, so each restart goes to the entry that does not start. Until step 9, set **Macintosh HD** in **System Settings → General → Startup Disk**.
 
 If the installer stops with an error, see [troubleshooting](docs/troubleshooting.md).
 
@@ -106,6 +114,8 @@ It reads the Wi-Fi and Bluetooth firmware, the light sensor calibration and the 
 ```bash
 bash build/build.sh image
 ```
+
+Start Docker Desktop first. It does not start by itself after the restarts in step 3.
 
 It takes about 20 to 35 minutes. It downloads Ubuntu's packages and Aurora's packages, rebuilds Ubuntu's libinput with a fix for the trackpad, and builds a root image (12 GB; it grows to the full partition at the first boot) and an EFI partition image. The image has Aurora's kernel, Mesa (GPU) and keyboard backlight service, and your firmware. Output: `~/ubuntu-m4pro-work/build/out`.
 
@@ -138,13 +148,19 @@ It downloads Aura's Stage 1 release, writes the ID of your EFI partition into it
 1. In macOS, open **System Settings → General → Startup Disk**. Select **Ubuntu** and enter your password. Do not click Restart; close the window. Recovery accepts the change only for the startup disk.
 2. Choose **Apple menu → Shut Down**. Wait until the screen and the keyboard light are off (about 10 seconds).
 3. Press and hold the power button until "Loading startup options" shows. Choose **Options**, sign in, and open **Utilities → Terminal**.
-4. Run the script. Replace `<you>` with your macOS user name:
+4. With FileVault on, Recovery keeps the macOS data volume locked, and the script on it is not available. Unlock it:
+   ```bash
+   diskutil apfs list | grep -E "APFS Volume Disk|Name:|FileVault"
+   diskutil apfs unlockVolume <the identifier of "Macintosh HD - Data", for example disk4s1>
+   ```
+   Enter your macOS password at "Passphrase". Expected: `Unlocked and mounted APFS Volume`. You can also select **Macintosh HD - Data** in Disk Utility and click **Mount**.
+5. Run the script. Replace `<you>` with your macOS user name:
    ```bash
    bash "/Volumes/Macintosh HD - Data/Users/<you>/ubuntu-m4pro-work/stage1/enroll.sh"
    ```
    If it says "No such file", use `/Volumes/Macintosh HD/Users/<you>/ubuntu-m4pro-work/stage1/enroll.sh`. If it says that `/Volumes/Ubuntu` is not mounted, mount the **Ubuntu** volume in Disk Utility, then run it again.
-5. Type `yes`. If `kmutil` asks, type `y` and your password.
-6. Expected end: `kmutil exit: 0`. Choose **Apple menu → Restart**.
+6. The script checks the MD5 of Stage 1, the Ubuntu volume and CTRR. Type `yes`. When `kmutil` asks, type `y` and your password.
+7. Expected end: `kmutil exit: 0` and `Done. Restart: the Mac starts Ubuntu.` Choose **Apple menu → Restart**.
 
 ### 10. First boot
 

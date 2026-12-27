@@ -7,6 +7,7 @@
 | The Asahi installer stops after the resize | macOS is smaller and the space is free. This is safe. Run the installer again, and choose `f` for the free space. If a partial container of the boot entry exists, delete it first (see [uninstall](uninstall.md), step 3). |
 | Recovery says "did not boot in One True RecoveryOS" | You released the power button too early. Press Enter, shut down, and do step 3.5 again. |
 | `enroll.sh` or the installer's Recovery step fails with `code pairing (17)` | Recovery checks the startup disk. In macOS, set **Ubuntu** as the startup disk (System Settings → General → Startup Disk), shut down fully, then enter Recovery again. |
+| In Recovery, `enroll.sh` says "No such file" | FileVault keeps the macOS data volume locked. Unlock it with `diskutil apfs unlockVolume` (README step 9.4), then run the script again. |
 | `kmutil` says that it could not change the boot policy | Recovery was not started from a full power-off. Shut down, wait 10 seconds, then hold the power button. |
 | After step 3, the new entry shows the Apple logo several times and asks to reinstall macOS | Expected: m1n1 cannot run on the M4. Choose **Macintosh HD** in the startup options. Stage 1 replaces m1n1 in step 9. |
 | The Mac does not start macOS | Hold the power button until "Loading startup options", and choose **Macintosh HD**. If that fails, choose **Options**, then **Startup Disk** in Recovery. |
