@@ -173,6 +173,18 @@ The Mac starts Ubuntu. The first boot shows the kernel log on the screen and tak
 - To start the other system once: hold the power button until "Loading startup options" shows, and choose **Macintosh HD** or **Ubuntu**.
 - To change the default: in macOS, **System Settings → General → Startup Disk**. In the startup options, hold the Option key: the button changes to **Always Use**.
 
+### Closing the lid
+
+Closing the lid suspends the Mac, as on Ubuntu, unless an external display is connected. To keep the Mac awake with the lid closed on the charger, but let it sleep on battery:
+
+```bash
+sudo mkdir -p /etc/systemd/logind.conf.d
+printf '[Login]\nHandleLidSwitchExternalPower=ignore\n' | sudo tee /etc/systemd/logind.conf.d/50-lid.conf
+sudo systemctl reload systemd-logind
+```
+
+The reload applies the change at once; it does not end your session. To keep the Mac awake on battery too, use `printf '[Login]\nHandleLidSwitch=ignore\nHandleLidSwitchExternalPower=ignore\n'` in the second command. A Mac with the lid closed has less air flow and stays warmer, and on battery it uses power until the battery is empty. GNOME still locks the screen and turns the display off after the idle time. To undo: `sudo rm /etc/systemd/logind.conf.d/50-lid.conf && sudo systemctl reload systemd-logind`.
+
 ### Touch ID
 
 Touch ID works on this Mac, but it is optional, because Linux uses the Secure Enclave that macOS also uses. Aurora's driver protects macOS's records: it refuses every write to a record that Linux did not create (`xART guard` level 1). On the tested Mac, macOS Touch ID still worked after Linux enrolled a finger.
